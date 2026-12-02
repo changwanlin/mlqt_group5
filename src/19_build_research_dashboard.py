@@ -10,6 +10,7 @@ import pandas as pd
 from common import CFG
 from models import load, make_model, split
 from research_allocation_data import historical_data
+from research_equal_weight import equal_weight_nav
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -82,7 +83,10 @@ def research_data():
             values = weekly.assign(target=data["target"], after=weekly.a * weekly.sigma_p,
                                    realized=series.reindex(weekly.exec).to_numpy())
             risk[strategy] = records(values[["date", "a", "target", "sigma_p", "after", "realized"]])
-        data["m2"][key] = dict(rows=records(pd.DataFrame(rows)), risk=risk, nav=series_nav)
+        dates = nav[f"{period}|A"].dropna().index
+        equal_weight = equal_weight_nav(PROC, M2, year, dates, data["codes"])
+        data["m2"][key] = dict(rows=records(pd.DataFrame(rows)), risk=risk, nav=series_nav,
+                               equalWeight=equal_weight)
     return data
 
 

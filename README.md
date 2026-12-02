@@ -267,6 +267,8 @@ V7 沒有寫明、本版自行決定的處理（例如缺資料、停牌、利�
 | `研究計畫書_V7.pdf` | 小組 V7 說明書 |
 | `reproduce_v7.py` | 在獨立資料夾乾淨重跑（第三節方法 C） |
 | `src/17_paper_v7.py` | V7 前瞻紙上交易（見下方） |
+| `src/paper_dashboard.py` | 把紙上交易紀錄嵌進研究儀表板（見第八節） |
+| `src/research_equal_weight.py` | 研究儀表板的「固定 15 檔等權重」比較基準 |
 | `reproductions/`、`paper_v7/` | 重跑與紙上交易的工作資料夾（不上傳 GitHub） |
 | `docs/strategy_v3.md` | v3 交易規則規格 |
 | `_backup_before_v7_2026-11-23/` | 換成 V7 前被覆蓋的舊檔備份 |
@@ -298,6 +300,12 @@ $rate = Read-Host "輸入當日臺銀一年期機動定存年率（小數，例�
 > 上面的指令是 Windows PowerShell 寫法。Mac 把 `$python = "..\..\.venv\Scripts\python.exe"` 換成 `python=../../.venv/bin/python`，之後每行的 `& $python` 換成 `$python`；輸入利率那行改成 `read -p "輸入當日臺銀一年期機動定存年率（小數）：" rate`，後面的 `--cash-rate $rate` 寫法不變。
 
 從凍結日期之後第一個要納入的每週決策日開始，臺北時間收盤後執行，當天在 `capture` 加上 `--decision`。遇到休市縮短的交易週，確認當天是該週最後一個交易日後，再加 `--short-week`。之後每個交易日都登記行情。程式保留當日行情及已登記的目標權重，從下一個交易日開盤依同一回測引擎模擬成交、扣成本並產生 A–D 的 NAV 與交易明細。未在當日登記的交易日應記為資料缺口，前瞻日誌拒絕事後補寫。
+
+想在研究儀表板裡看紙上交易結果，跑完 `report` 後再執行下面這行（Windows 一樣把 `python` 換成 `& $python`）。儀表板左側會多一頁「前瞻紙上交易」，顯示每週目標配置、模擬成交、前瞻淨值與績效；重跑 `src/19_build_research_dashboard.py` 會把這頁拿掉，需要時再執行一次即可。
+
+```bash
+python src/paper_dashboard.py outputs/v7/dashboard/research_dashboard_preview.html paper_v7
+```
 
 首次執行 `refresh` 需要 FinMind 網路存取，並更新該工作副本的原始資料。實際機動定存年率以當日取得的數值輸入。紙上交易績效只使用凍結後登記的行情，至少 20 筆日超額報酬才顯示年化 Sharpe。
 

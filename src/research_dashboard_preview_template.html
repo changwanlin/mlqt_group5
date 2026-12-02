@@ -10,8 +10,9 @@
 .overview-metrics strong{display:block;margin:5px 0;font-size:clamp(15px,1.7vw,25px);font-variant-numeric:tabular-nums}
 .overview-metrics span,.explain{color:var(--muted);font-size:13px}.status-good{color:var(--cash)}.status-risk{color:#a6263c}
 .mix-view{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:20px;padding:12px 0}
-.mix-ring{width:165px;height:165px;border-radius:50%;display:grid;place-items:center;flex:none}
-.mix-ring strong{display:grid;place-items:center;text-align:center;background:var(--panel,#fff);color:var(--ink);border-radius:50%;width:116px;height:116px;padding:6px;font-size:13px}
+.mix-ring{--equity-share:0%;background:conic-gradient(var(--stock) 0 var(--equity-share),var(--cash) var(--equity-share) 100%);width:165px;height:165px;border-radius:50%;display:grid;place-items:center;flex:none}
+.mix-ring-center{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;background:var(--surface,#fff);color:var(--ink);border-radius:50%;width:116px;height:116px;padding:6px;font-size:13px}
+.mix-breakdown p{margin:0}.mix-breakdown p+p{margin-top:14px}.mix-profit b{font-size:1.1em;white-space:nowrap}
 .research-table{overflow:auto}.assets-table{max-height:280px}.assets-table thead th{position:sticky;top:0;z-index:1;background:var(--chip)}.assets-table tfoot th{position:sticky;bottom:0;background:var(--chip)}
 .bars-scroll{overflow:auto}.alloc-axis{display:flex;gap:6px;margin:17px 0 0;align-items:stretch;min-width:270px}
 .axis-scale{width:34px;height:158px;display:flex;flex-direction:column;justify-content:space-between;text-align:right;color:var(--muted);font-size:10px}
@@ -99,6 +100,7 @@ const asset = i => i===ids.length-1 ? "現金" : `${names[i]} (${ids[i]})`;
 const colors = ["#1556b0","#824db5","#08749a","#b64174","#6d5ab9","#546e38","#b55a27","#3665d3","#896020","#4e3e81","#2a7594","#953d49","#816192","#697e32","#505f76","#008871"];
 const perc = x => Number.isFinite(x) ? (x*100).toFixed(2)+"%" : "—";
 const fmt = x => Number.isFinite(x) ? x.toFixed(4) : "—";
+const initialCapital = 300_000_000;
 const money = x => Number.isFinite(x) ? "NT$ "+Math.round(x).toLocaleString("zh-TW") : "—";
 const point = x => x==null?"—": (Math.abs(x)<1e-9?"":x>0?"↑ +":"↓ −")+(Math.abs(x)*100).toFixed(2)+" pp";
 const esc = x => String(x??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -117,7 +119,11 @@ function overview() {
  const valid=Number.isFinite(finalVol)&&Number.isFinite(research.target), pass=valid&&finalVol<=research.target+1e-9;
  const status=valid?(pass?"符合目標":"超出目標"):"資料不足";
  el("overview-metrics").innerHTML=[["投資組合總資產",money(b.nav)],["目標年化波動率",perc(research.target)],["純股票組合預測波動率",perc(b.stockVol)],["配置後預測波動率",perc(finalVol)]].map(([label,value],j)=>`<div class="panel"><span>${label}</span><strong>${value}</strong>${j===3?`<b class="${valid?(pass?"status-good":"status-risk"):""}">${status}</b>`:""}</div>`).join("");
- el("overview-ring").innerHTML=`<div class="mix-view"><div class="mix-ring" style="background:conic-gradient(var(--stock) ${equity*100}%,var(--cash) 0)"><strong>${money(b.nav)}</strong></div><div><p>股票 ${perc(equity)} · ${money(b.nav*equity)}</p><p>現金 ${perc(cash)} · ${money(b.nav*cash)}</p></div></div>`;
+ const netProfit = b.nav - initialCapital;
+ const profitText = !Number.isFinite(netProfit) ? "—" : (netProfit > 0 ? "+" : netProfit < 0 ? "−" : "") + money(Math.abs(netProfit));
+ const ring = el("overview-ring");
+ ring.innerHTML=`<div class="mix-view"><div class="mix-ring"><div class="mix-ring-center"><strong>${money(b.nav)}</strong></div></div><div class="mix-breakdown"><p>股票 ${perc(equity)} · ${money(b.nav*equity)}</p><p>現金 ${perc(cash)} · ${money(b.nav*cash)}</p><p class="mix-profit">累計淨損益 · <b class="${netProfit > 0 ? "status-good" : netProfit < 0 ? "status-risk" : ""}">${profitText}</b></p></div></div>`;
+ ring.querySelector(".mix-ring").style.setProperty("--equity-share", (equity * 100) + "%");
  el("execution-date").textContent=`決策日 ${week.date} · 成交日 ${b.exec} · 資產為成交日開盤調整前數額，含此前的回測損益與成本。`;
  el("overview-assets").innerHTML=table(["名稱","代號","Lasso 預測波動率","股票內部權重","最終權重","配置金額","較上期"],
   ids.map((id,j)=>[names[j],j===ids.length-1?"—":id,perc(b.vols[j]),perc(b.inner[j]),perc(b.weights[j]),money(b.nav*b.weights[j]),point(previous?b.weights[j]-previous.weights[j]:null)]),
@@ -150,10 +156,18 @@ function m2(){
  const strategies=["A","B","C","D"], shades=["#708098","#2563eb","#a64e76","#008871"];
  const dates=data.nav.A.map(d=>d.date.slice(0,10));
  const navSeries=strategies.map((s,i)=>({name:sn(s),color:shades[i],dash:s==="C"||s==="D",values:data.nav[s].map(r=>r.nav)}));
- lineChart(el("ch-nav"),{label:"A–D 淨值",x:dates,yFmt:(v,focus)=>focus?money(v):Math.round(v/1e6)+" 百萬",series:navSeries});
- el("nav-note").textContent="A／B 為實線，C／D 為虛線。當 α = 0，A 與 C、B 與 D 會各自重疊。四組起始資金皆為 3 億元。";
+ const baseline={name:"固定 15 檔等權重",color:"#a54e00",dash:true,values:data.equalWeight};
+ const sameNav = (first, second) => data.nav[first].length === data.nav[second].length &&
+   data.nav[first].every((row, i) => row.date === data.nav[second][i].date && row.nav === data.nav[second][i].nav);
+ const chartSeries = [["A","C"],["B","D"]].flatMap(([first, second]) => {
+   const firstSeries = navSeries[strategies.indexOf(first)];
+   const secondSeries = navSeries[strategies.indexOf(second)];
+   return sameNav(first, second) ? [{...firstSeries,name:first+"／"+second}] : [firstSeries,secondSeries];
+ });
+ lineChart(el("ch-nav"),{label:"策略與等權重基準淨值",x:dates,yFmt:(v,focus)=>focus?money(v):Math.round(v/1e6)+" 百萬",series:[...chartSeries,baseline]});
+ el("nav-note").textContent="橘色虛線為固定 15 檔等權重基準。每週將當期淨值分成 15 份，每檔可交易股票配置 1/15，其餘份額留現金。各組皆從 3 億元起算，使用相同成交時點與成本。淨值完全相同的策略合併顯示。";
  lineChart(el("ch-dd"),{label:"A–D 回撤",x:dates,yMax:0,yFmt:perc,series:navSeries.map(r=>{
-  let peak=300_000_000;
+  let peak=initialCapital;
   return {...r,values:r.values.map(v=>{peak=Math.max(peak,v);return v/peak-1;})};
  })});
  const exposures=risk.map(r=>r.a);
