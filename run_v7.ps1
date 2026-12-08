@@ -29,6 +29,7 @@ Run "07_model2_v7"                                           # Model 2 與 A–D
 Run "11_figures_v7"                                          # 結果圖
 Run "12_correlation_checks"                                  # 相關性檢查
 Run "13_fixed_split_check"                                   # 與小組固定切分版比對
+Run "18_final_report_stats"                                  # 期末報告總表、信賴區間、成本敏感度、DSR、圖 12–15
 if (-not $SkipPit) { Run "10_pit_check" }                    # PIT 驗證（約 3–5 分鐘）
 Run "14_export_predictions"                                  # 每週預測波動率整理成 CSV
 Run "15_build_dashboard"                                     # 單頁儀表板 dashboard.html

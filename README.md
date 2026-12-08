@@ -179,6 +179,7 @@ py -3.13 reproduce_v7.py                                          # Windows：�
 .venv/bin/python src/11_figures_v7.py           # 9. 結果圖
 .venv/bin/python src/12_correlation_checks.py   # 10. 相關性檢查
 .venv/bin/python src/13_fixed_split_check.py    # 11. 與小組固定切分版比對
+.venv/bin/python src/18_final_report_stats.py   # 11b. 期末報告總表、信賴區間、成本敏感度、DSR、圖 12–15
 .venv/bin/python src/10_pit_check.py            # 12. 特徵 PIT 驗證（最慢）
 .venv/bin/python src/14_export_predictions.py   # 13. 每週預測波動率整理成 CSV
 .venv/bin/python src/15_build_dashboard.py      # 14. 單頁儀表板
@@ -198,6 +199,7 @@ py -3.13 reproduce_v7.py                                          # Windows：�
 | 9 | `11_figures_v7.py` | 9 張結果圖 | 數秒 | `outputs/v7/figures/` |
 | 10 | `12_correlation_checks.py` | 特徵相關、相關矩陣數值檢查、權重穩定性 | 約 20 秒 | `outputs/v7/tables/correlation/` |
 | 11 | `13_fixed_split_check.py` | 用小組固定切分（訓練到 2021、驗證 2022–23、測試 2024–26）重跑比對 | 約 10 秒 | `outputs/v7/tables/fixed_split/` |
+| 11b | `18_final_report_stats.py` | 期末報告指南要求的總表：IC 與 Sharpe 的 95% 信賴區間、成本前／扣成本 Sharpe 與損益兩平成本、有無風險疊加、15 檔等權重基準、用研究帳本試驗次數重算的 Deflated Sharpe，以及圖 12–15（見第九節） | 約 30 秒 | `outputs/v7/tables/final_report/`、`outputs/v7/figures/v7_fig12～15` |
 | 12 | `10_pit_check.py` | 刪掉截止日之後的資料重跑，確認特徵沒有偷看未來 | 約 3–5 分鐘 | `outputs/v7/tables/pit/` |
 | 13 | `14_export_predictions.py` | 每週每檔預測、90% 區間、HV20、GARCH、EWMA、實際值 | 數秒 | `outputs/v7/tables/volatility_predictions_weekly.csv` |
 | 14 | `15_build_dashboard.py`（版面在 `dashboard_template.html`） | 單頁儀表板 | 數秒 | `outputs/v7/dashboard/dashboard.html` |
@@ -213,7 +215,7 @@ py -3.13 reproduce_v7.py                                          # Windows：�
 outputs/v7/
 ├── dashboard/research_dashboard_preview.html   四頁式研究儀表板（雙擊開啟）
 ├── dashboard/dashboard.html          單頁儀表板
-├── figures/                          結果圖 v7_fig1 ～ fig11
+├── figures/                          結果圖 v7_fig1 ～ fig15（12～15 是期末報告指南要求的圖）
 └── tables/
     ├── model1_*.csv                  Model 1：選模、各年 QLIKE、事後評估、預測區間
     ├── selected_configs.csv          選出的主模型
@@ -222,6 +224,7 @@ outputs/v7/
     ├── model2/                       Model 2：窗口比較、目標波動率、α、回測、淨值、每週配置、交易、敏感度、DSR、試驗紀錄（model2_trials.csv）、事後窗口比較（window_posthoc.csv）
     ├── pit/                          PIT 驗證
     ├── correlation/                  相關性檢查
+    ├── final_report/                 期末報告總表 headline_table.md／.csv 與各項統計（見第九節）
     └── fixed_split/                  固定切分比對
 ```
 
@@ -284,12 +287,12 @@ V7 沒有寫明、本版自行決定的處理（例如缺資料、停牌、利�
 ## 七、特徵篩選與 Model 2 試驗紀錄
 
 - `src/16_feature_selection_v7.py` 只使用 2016 年 11 月至 2020 年底的每週資料，要求標籤也在 2020 年底前結束。它將原本 17 項與組員 30 項合併，依既有的 Spearman > 0.999 規則去重，對個股 IC 的 HAC p 值做 BH 校正，再檢查 2017–2020 每年的 IC 方向，以控制 HV20 後的偏 IC 分層，並剔除高度相關項目。第一層包含 HV20 錨點和通過增量檢定者，第二層依增量 t 值的絕對值補選 8 項。市場層級特徵採每週時間序列 HAC 迴歸。兩種 GARCH 口徑的逐項明細、去重對照、入選名單與摘要位於 `outputs/v7/tables/feature_selection/`。
-- `src/07_model2_v7.py` 將驗證期 2 個窗口、4 個 α 的設定與分數寫入當次 `run_log.csv` 和 `outputs/v7/tables/model2/model2_trials.csv`。Deflated Sharpe 依該次六筆試驗計算。策略 B 共用凍結的目標波動率和成本假設，在 2025–2026 比較 20／60 日收縮窗口，結果為 `window_posthoc.csv`。該期間僅作事後評估。
+- `src/07_model2_v7.py` 將驗證期 2 個窗口、4 個 α 的設定與分數寫入當次 `run_log.csv` 和 `outputs/v7/tables/model2/model2_trials.csv`。Deflated Sharpe 依該次六筆試驗計算；期末報告改用研究帳本的實際試驗次數重算（`src/18_final_report_stats.py`，見第九節）。策略 B 共用凍結的目標波動率和成本假設，在 2025–2026 比較 20／60 日收縮窗口，結果為 `window_posthoc.csv`。該期間僅作事後評估。
 
 ## 八、V7 前瞻紙上交易
 
 > **目前的凍結：2026-12-04 13:40（台北時間）**，紀錄在 `paper_v7/freeze.json`，副本在 `outputs/v7/paper/freeze.json`。它取代 11/24 的凍結（`freeze_2026-11-24_superseded.json`）：11/24 之後移除了黃金、修正了 Windows 編碼，程式碼的雜湊值已對不上，凍結當時的 `model2_execution.py` 也找不回來。兩次凍結的模型係數只差 10⁻⁸ 以內，規則完全相同（20 日窗口、目標波動 20.94%、α = 0、Lasso α_frac 0.1）。
-> 依規則，凍結當天不能登記：**第一個登記日是 2026-12-07（一），第一次週決策是 2026-12-11（五）**。
+> 依規則，凍結當天不能登記。12/7（一）沒有執行，**實際第一筆登記是 2026-12-08（二）**；第一次週決策是 2026-12-11（五）。之後每個交易日都要登記，漏一天程式就會拒絕之後的登記。
 > **每天登記後就 commit 並 push `paper_v7/`**：GitHub 上的 commit 時間可以證明每筆紀錄都是當天寫的，沒有事後補寫。
 > **前瞻測試期間不要修改** `setup.yaml` 和 `src/` 裡 `17_paper_v7.py` 的 `PIPELINE` 清單列出的 16 支程式，否則雜湊對不上，程式會拒絕登記。
 
@@ -314,6 +317,32 @@ python src/paper_dashboard.py outputs/v7/dashboard/research_dashboard_preview.ht
 ```
 
 首次執行 `refresh` 需要 FinMind 網路存取，並更新該工作副本的原始資料。實際機動定存年率以當日取得的數值輸入。紙上交易績效只使用凍結後登記的行情，至少 20 筆日超額報酬才顯示年化 Sharpe。
+
+## 九、期末報告：holdout 的定位與總表
+
+報告裡有三段期間，性質不同，請依下表描述，不要混用名稱：
+
+| 名稱 | 期間 | 模型 | 性質 |
+|---|---|---|---|
+| **Holdout** | 2025-01-01～2026-11-01 | v1（LGBM＋含黃金配置） | 規格凍結後於 2026-11-12 只跑一次（`outputs/HOLDOUT_USED.txt`、`outputs/tables/*holdout*`）。之後不再重跑 |
+| **事後評估** | 同一段期間 | V7 | V7 是看過 holdout 結果後才設計，所以只能當參考，不能稱為 holdout |
+| **前瞻測試** | 2026-12-08 起 | V7（2026-12-04 凍結） | 全新資料，V7 真正的樣本外檢驗（第八節，`paper_v7/`） |
+
+`src/18_final_report_stats.py` 只讀取既有結果，不改任何凍結檔案、不寫研究帳本、不重跑 holdout。產出在 `outputs/v7/tables/final_report/`：
+
+| 檔案 | 內容 |
+|---|---|
+| `headline_table.md`／`.csv` | 指南第 3 節的總表：訊號（IC 與 Newey–West 95% 區間）、組合（Sharpe 與 95% 區間、最大回撤、換手率）、成本（成本前／扣成本 Sharpe、損益兩平成本）、風險疊加、Deflated Sharpe；欄位為驗證期、holdout（v1）、事後評估（V7）、前瞻與基準 |
+| `ic_newey_west.csv`、`weekly_ic.csv` | 主模型與 HV20、EWMA、GARCH、HAR 的每週 IC 與信賴區間 |
+| `portfolio_metrics.csv`、`nav_curves_with_benchmarks.csv` | A、B、15 檔等權重、0050 的風險調整指標與淨值；與 07 的 Sharpe 不一致時程式會停止 |
+| `cost_sweep.csv`、`break_even.csv` | 成本 0～6 倍的 Sharpe 與損益兩平來回成本 |
+| `risk_overlay.csv` | 有／沒有波動目標（股票全額投入）的比較 |
+| `deflated_sharpe_ledger.csv` | 用 `run_log.csv` 實際試驗次數（全部設定、策略試驗、原本 6 次三種口徑）重算 |
+| `feature_attribution_lasso.csv` | 部署模型（12/4 凍結的 Lasso）的標準化係數 |
+
+圖：`v7_fig12` 扣成本淨值（標出 holdout 期間與前瞻起點）、`v7_fig13` 滾動 IC 與滾動 Sharpe、`v7_fig14` 成本前與扣成本 Sharpe 及損益兩平成本、`v7_fig15` 部署模型的特徵貢獻。
+
+> `setup.yaml` 的 `setup_version` 仍寫 `v3`，實際版本是 V7（見 `features.active` 與研究帳本）。`setup.yaml` 在前瞻測試凍結的檔案清單內，改了會讓前瞻測試無法登記，所以刻意不改，在報告中說明。
 
 ---
 
