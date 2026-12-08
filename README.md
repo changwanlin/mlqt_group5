@@ -269,7 +269,8 @@ V7 沒有寫明、本版自行決定的處理（例如缺資料、停牌、利�
 | `src/17_paper_v7.py` | V7 前瞻紙上交易（見下方） |
 | `src/paper_dashboard.py` | 把紙上交易紀錄嵌進研究儀表板（見第八節） |
 | `src/research_equal_weight.py` | 研究儀表板的「固定 15 檔等權重」比較基準 |
-| `reproductions/`、`paper_v7/` | 重跑與紙上交易的工作資料夾（不上傳 GitHub） |
+| `reproductions/` | 重跑的工作資料夾（不上傳 GitHub） |
+| `paper_v7/` | 前瞻紙上交易日誌：`freeze.json` 與每天的 `sessions/*.json`（要上傳 GitHub） |
 | `docs/strategy_v3.md` | v3 交易規則規格 |
 | `_backup_before_v7_2026-11-23/` | 換成 V7 前被覆蓋的舊檔備份 |
 | `_v7_transfer/` | 傳檔用的壓縮檔，確認無誤後可自行刪除 |
@@ -286,6 +287,11 @@ V7 沒有寫明、本版自行決定的處理（例如缺資料、停牌、利�
 - `src/07_model2_v7.py` 將驗證期 2 個窗口、4 個 α 的設定與分數寫入當次 `run_log.csv` 和 `outputs/v7/tables/model2/model2_trials.csv`。Deflated Sharpe 依該次六筆試驗計算。策略 B 共用凍結的目標波動率和成本假設，在 2025–2026 比較 20／60 日收縮窗口，結果為 `window_posthoc.csv`。該期間僅作事後評估。
 
 ## 八、V7 前瞻紙上交易
+
+> **目前的凍結：2026-12-04 13:40（台北時間）**，紀錄在 `paper_v7/freeze.json`，副本在 `outputs/v7/paper/freeze.json`。它取代 11/24 的凍結（`freeze_2026-11-24_superseded.json`）：11/24 之後移除了黃金、修正了 Windows 編碼，程式碼的雜湊值已對不上，凍結當時的 `model2_execution.py` 也找不回來。兩次凍結的模型係數只差 10⁻⁸ 以內，規則完全相同（20 日窗口、目標波動 20.94%、α = 0、Lasso α_frac 0.1）。
+> 依規則，凍結當天不能登記：**第一個登記日是 2026-12-07（一），第一次週決策是 2026-12-11（五）**。
+> **每天登記後就 commit 並 push `paper_v7/`**：GitHub 上的 commit 時間可以證明每筆紀錄都是當天寫的，沒有事後補寫。
+> **前瞻測試期間不要修改** `setup.yaml` 和 `src/` 裡 `17_paper_v7.py` 的 `PIPELINE` 清單列出的 16 支程式，否則雜湊對不上，程式會拒絕登記。
 
 以已成功重跑 V7 的獨立工作副本操作。進入該次執行的資料夾，沿用已安裝套件的 Python，先執行 `src/17_paper_v7.py freeze`。產出的 `paper_v7/freeze.json` 記錄模型係數、前處理參數、策略設定和程式雜湊。
 

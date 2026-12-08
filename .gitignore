@@ -16,9 +16,8 @@ outputs/v7/pit_work/
 .ruff_cache/
 .DS_Store
 
-# 本機重跑與前瞻紙上交易的工作資料夾
+# 本機重跑的工作資料夾（前瞻日誌 paper_v7/ 要上傳 GitHub，用 commit 時間證明每天都是當天登記）
 /reproductions/
-/paper_v7/
 
 # 帳號、金鑰等機密
 .env
