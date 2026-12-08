@@ -98,10 +98,13 @@ def build():
                 '<div class="section-title"><span class="tag">驗證')
     first, model1, model2, validation = [layout.index(marker) for marker in headings]
     footer = layout.index("<footer>", validation)
+    final_marker = '<div class="section-title"><span class="tag">期末報告'  # 期末報告區塊（15 有產生時才存在）
+    final = layout.index(final_marker, validation) if final_marker in layout else footer
     sections = {
         "model1": layout[model1:model2],
         "model2": layout[first:model1] + layout[model2:validation],
-        "validation": layout[validation:footer],
+        "validation": layout[validation:final],
+        "final": layout[final:footer],
     }
     sections["model2"] = re.sub(r'<div class="legend"><span><i class="sw"[^\n]+</div>\n(?=    <div class="chart" id="ch-nav")',
                                 "", sections["model2"], count=1)

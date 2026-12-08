@@ -4,7 +4,7 @@
 #       outputs/v7/dashboard/_publish/dashboard_body.html（只有內容，給 claude.ai 發布用；平台會自己包上 <html>）
 #   版面與互動程式在 src/dashboard_template.html；這支程式只負責「整理資料、塞進樣板」
 import json, numpy as np, pandas as pd                       # 載入：JSON、數值、表格
-from common import PROC, VTAB, ROOT, nw_mean_ci               # 載入：路徑與 HAC 平均值工具
+from common import PROC, VTAB, VFIG, ROOT, nw_mean_ci         # 載入：路徑（含圖檔資料夾）與 HAC 平均值工具
 M2, OUT = VTAB / "model2", ROOT / "outputs" / "v7" / "dashboard"  # Model 2 結果資料夾、輸出資料夾
 OUT.mkdir(parents=True, exist_ok=True)                       # 不存在就建立
 PER = {"val": ("2022–2024 驗證期", "2022"), "post": ("2025–2026 事後評估", "2025")}  # 兩個期間：顯示名稱、檔名年份
@@ -35,7 +35,13 @@ for k, (name, yr) in PER.items():                            # 逐一處理兩�
                 "B": [r4(v) for v in b / b.iloc[0]], "ref": [r4(v) for v in r / r.iloc[0]]},  # 期初 = 1
         "expo": {"x": [t.strftime("%Y-%m-%d") for t in wb.date], "A": [r4(v) for v in wa.a], "B": [r4(v) for v in wb.a]},  # 每週股票曝險
         "kpi": kp, "diff": {"ann": r4(m * 252), "t": r4(m / se)}}  # B − A 年化差與 HAC t 值
-ds = pd.read_csv(M2 / "deflated_sharpe.csv")                 # Deflated Sharpe
+FR = VTAB / "final_report"                                   # 18_final_report_stats.py 的輸出
+if (FR / "deflated_sharpe_ledger.csv").exists():             # 期末報告版：用研究帳本實際試驗次數重算的 Deflated Sharpe
+    ds = pd.read_csv(FR / "deflated_sharpe_ledger.csv")
+    ds = ds[ds.試驗次數定義 == "帳本全部設定（主要）"].replace({"驗證期 2022–2024": "2022–2024 驗證期", "事後評估 2025–2026（V7）": "2025–2026 事後評估"})
+    D["dsrTrials"] = int(ds.試驗次數.iloc[0])                 # 試驗次數（帳本所有不同設定）
+else:                                                        # 還沒跑 18：退回 07 的 6 次試驗版本
+    ds = pd.read_csv(M2 / "deflated_sharpe.csv"); D["dsrTrials"] = 6
 for k, (name, _) in PER.items():
     D["periods"][k]["dsr"] = r4(ds[(ds.期間 == name) & (ds.策略 == "B")]["Deflated Sharpe 機率"].iloc[0])
 
@@ -106,6 +112,17 @@ D["corr"] = {"maxPair": f"{top.level_0}–{top.level_1}", "maxRho": r4(top.rho),
              "condRaw": r4(cm[(cm.L == 20) & (~cm.收縮)]["條件數最大"].iloc[0]),
              "stab": {f"{r.期間}|{r.策略}": r4(r["mean"]) for _, r in ws[(ws.L == 20) & ws.收縮].iterrows()}}
 D["asof"] = str(pr.決策日.max())                              # 資料截止日
+if (FR / "headline_table.csv").exists():                     # 期末報告：總表、說明、四張圖（沒跑 18 就不放）
+    import base64                                            # 載入：把圖檔轉成文字嵌進網頁（離線也能看）
+    ht = pd.read_csv(FR / "headline_table.csv", index_col=0, encoding="utf-8-sig").fillna("—")  # 總表（列＝指標，欄＝期間｜策略）
+    notes = [l[2:].strip() for l in (FR / "headline_table.md").read_text(encoding="utf-8").splitlines() if l.startswith("- ")]  # 表格下方的說明
+    figs = [("v7_fig12_equity_holdout_marked.png", "扣成本淨值：驗證期接事後評估，holdout 期間以底色標示"),
+            ("v7_fig13_rolling_ic_sharpe.png", "滾動 IC（26 週）與滾動 Sharpe（126 日）"),
+            ("v7_fig14_gross_net_sharpe.png", "成本前與扣成本 Sharpe、損益兩平來回成本"),
+            ("v7_fig15_feature_attribution.png", "部署模型（12/4 凍結的 Lasso）的特徵貢獻")]
+    D["final"] = {"cols": list(ht.columns), "rows": [{"m": i, "v": [str(v) for v in r.values]} for i, r in ht.iterrows()], "notes": notes,
+                  "figs": [{"src": "data:image/png;base64," + base64.b64encode((VFIG / f).read_bytes()).decode(), "cap": c}
+                           for f, c in figs if (VFIG / f).exists()]}
 ld = pd.read_csv(ROOT / "data" / "raw" / "listing_dates.csv", dtype={"sid": str}, encoding="utf-8-sig")  # 股票中文名稱（01b_listing 下載）
 D["names"] = dict(zip(ld.sid, ld.name))                      # 代號 → 中文名稱，例如 2330 → 台積電
 

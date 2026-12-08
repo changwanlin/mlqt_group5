@@ -53,6 +53,13 @@ h3 { font-size: 15px; color: var(--ink); margin: 0; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .panel .note { font-size: 13px; color: var(--muted); margin: 0; }
+.final-wrap { display: flex; flex-direction: column; gap: 16px; }
+.final-wrap[hidden] { display: none; }
+.final-figs { display: flex; flex-direction: column; gap: 16px; }
+.final-figs .panel { max-width: 1100px; }
+.wrap-table td { white-space: normal; min-width: 72px; }
+.final-notes { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.fig-img { width: 100%; height: auto; background: #fff; border-radius: 8px; border: 1px solid var(--line); }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--text2); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
@@ -156,7 +163,7 @@ footer { font-size: 12px; color: var(--muted); }
   </div>
   <div class="grid2">
     <div class="panel"><h3>敏感度：不同設定下的 Sharpe</h3><div class="chart" id="ch-sens"></div><p class="note" id="sens-note"></p></div>
-    <div class="panel"><h3>統計檢定</h3><div class="tbl-wrap"><table id="tb-stats"></table></div><p class="note">B − A 為每日報酬差的年化平均，t 值用 Newey–West（HAC）。Deflated Sharpe 的試驗數為 6（窗口 2 種＋α 4 種）。</p></div>
+    <div class="panel"><h3>統計檢定</h3><div class="tbl-wrap"><table id="tb-stats"></table></div><p class="note">B − A 為每日報酬差的年化平均，t 值用 Newey–West（HAC）。Deflated Sharpe 的試驗數為 <span id="dsr-n"></span>（研究帳本 run_log.csv 中所有不同設定）。</p></div>
   </div>
 
   <div class="section-title"><span class="tag">MODEL 1</span><h2>波動率預測</h2></div>
@@ -192,6 +199,25 @@ footer { font-size: 12px; color: var(--muted); }
   <div class="grid2">
     <div class="panel"><h3>特徵 PIT：刪掉截止日後的資料重算</h3><div class="tbl-wrap"><table id="tb-pit"></table></div><p class="note">比較完整資料與截斷資料重算後的特徵，檢查截止日前的數值是否一致。</p></div>
     <div class="panel"><h3>相關性檢查</h3><div class="checks" id="checks"></div></div>
+  </div>
+  <div class="section-title"><span class="tag">期末報告</span><h2>Holdout 定位、總表與指南要求的圖</h2></div>
+  <p class="note" id="final-missing">還沒有期末報告統計：先執行 <code>src/18_final_report_stats.py</code>，再重跑這支儀表板程式。</p>
+  <div class="final-wrap" id="final-wrap" hidden>
+    <div class="panel"><h3>三段期間的定位</h3>
+      <div class="tbl-wrap"><table class="wrap-table">
+        <tr><th>名稱</th><th>期間</th><th>模型</th><th>性質</th></tr>
+        <tr><td><b>Holdout</b></td><td>2025-01 至 2026-10</td><td>v1（LGBM＋含黃金配置）</td><td>規格凍結後於 2026-11-12 只跑一次，之後不再重跑</td></tr>
+        <tr><td><b>事後評估</b></td><td>同一段期間</td><td>V7</td><td>V7 是看過 holdout 結果後才設計，只能當參考，不能稱為 holdout</td></tr>
+        <tr><td><b>前瞻測試</b></td><td>2026-12-08 起</td><td>V7（2026-12-04 凍結）</td><td>全新資料，V7 真正的樣本外檢驗（paper_v7/）</td></tr>
+      </table></div>
+      <p class="note">本儀表板其他區塊顯示的 2025–2026，都是 V7 的事後評估，不是 holdout。</p>
+    </div>
+    <div class="panel"><h3>總表（期末報告指南第 3 節）</h3>
+      <div class="ctrl"><div class="seg" id="final-seg" role="group" aria-label="總表分組"></div></div>
+      <div class="tbl-wrap"><table class="wrap-table" id="tb-final"></table></div>
+      <ul class="note final-notes" id="final-notes"></ul>
+    </div>
+    <div class="final-figs" id="final-figs"></div>
   </div>
   <footer>資料來源：outputs/v7/tables（05_model1_v7、07_model2_v7、10_pit_check、12_correlation_checks、14_export_predictions）。由 src/15_build_dashboard.py 產生。</footer>
 </div>
@@ -318,7 +344,7 @@ function bars(el, rows, fmt, noBar) {                        // noBar：只列�
 // ---------- 依期間更新的部分 ----------
 function renderPeriod() {
   const p = D.periods[P], k = p.kpi;                          // 目前期間的資料
-  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === P));  // 按鈕狀態
+  document.querySelectorAll(".seg button[data-p]").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === P));  // 按鈕狀態
   const tile = (lab, b, a, fmt, better) => {                  // 一張 KPI 卡：B 大字、A 小字、差距文字
     const diff = b - a, good = better === "high" ? diff > 0 : diff < 0;  // better：high＝越高越好、low＝越低越好、none＝不比較
     const verdict = better === "none" ? "" : (Math.abs(diff) < 1e-9 ? "相同" : (good ? "B 較佳" : "A 較佳"));
@@ -375,8 +401,27 @@ function renderPred() {
 }
 
 // ---------- 不隨期間改變的部分 ----------
+function renderFinal() {                                     // 期末報告區塊：三段期間、總表、四張圖
+  if (!D.final) return;                                      // 沒跑 18 就保留提示文字
+  $("final-missing").hidden = true; $("final-wrap").hidden = false;
+  const groups = [["驗證期", "驗證期"], ["Holdout（v1）", "Holdout"], ["事後評估與前瞻", "事後評估|前瞻"]];  // 三組欄位
+  const draw = (k) => {                                      // 畫出第 k 組的表
+    const re = new RegExp("^(" + groups[k][1] + ")"), idx = D.final.cols.map((c, i) => re.test(c) ? i : -1).filter(i => i >= 0);
+    $("tb-final").innerHTML = `<tr><th>指標</th>${idx.map(i => `<th>${D.final.cols[i].replace("｜", "<br>")}</th>`).join("")}</tr>`
+      + D.final.rows.map(r => `<tr><td>${r.m}</td>${idx.map(i => `<td>${r.v[i]}</td>`).join("")}</tr>`).join("");
+    document.querySelectorAll("#final-seg button").forEach((b, j) => b.setAttribute("aria-pressed", j === k));
+  };
+  $("final-seg").innerHTML = groups.map((g, k) => `<button type="button" data-k="${k}">${g[0]}</button>`).join("");
+  document.querySelectorAll("#final-seg button").forEach(b => b.addEventListener("click", () => draw(+b.dataset.k)));
+  draw(0);
+  $("final-notes").innerHTML = D.final.notes.map(n => `<li>${n}</li>`).join("");
+  $("final-figs").innerHTML = D.final.figs.map(f => `<div class="panel"><img class="fig-img" src="${f.src}" alt="${f.cap}" loading="lazy"><p class="note">${f.cap}</p></div>`).join("");
+}
+
 function renderStatic() {
   $("asof").textContent = D.asof; $("tgt1").textContent = pct(D.rules.target);
+  if ($("dsr-n")) $("dsr-n").textContent = D.dsrTrials ?? 6;  // Deflated Sharpe 的試驗次數
+  renderFinal();
   const ys = ["y2022", "y2023", "y2024", "avg", "post"], mins = Object.fromEntries(ys.map(c => [c, Math.min(...D.m1.map(r => r[c]))]));  // 每欄最低值
   $("tb-m1").innerHTML = `<tr><th>模型</th><th>2022</th><th>2023</th><th>2024</th><th>三年平均</th><th>2025–26</th></tr>`
     + D.m1.map((r, i) => `<tr class="${i === 0 ? "main" : ""}"><td>${r.model}</td>${ys.map(c => `<td class="${r[c] === mins[c] ? "best" : ""}">${r[c].toFixed(3)}</td>`).join("")}</tr>`).join("");
@@ -407,7 +452,7 @@ function renderStatic() {
   sel.addEventListener("change", renderPred);
 }
 
-document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { P = b.dataset.p; renderPeriod(); }));  // 期間切換
+document.querySelectorAll(".seg button[data-p]").forEach(b => b.addEventListener("click", () => { P = b.dataset.p; renderPeriod(); }));  // 期間切換
 renderStatic(); renderPeriod(); renderPred();                 // 第一次畫面
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { renderPeriod(); renderPred(); }, 150); });  // 視窗大小改變時重畫
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { renderPeriod(); renderPred(); });  // 深淺色切換時重畫（顏色從 CSS 讀）
